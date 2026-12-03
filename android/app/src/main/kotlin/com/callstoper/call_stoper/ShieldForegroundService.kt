@@ -124,7 +124,7 @@ class ShieldForegroundService : Service() {
             }
 
             return NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_lock_silent_mode)
+                .setSmallIcon(R.drawable.ic_shield_tile)
                 .setContentTitle("CallStoper actif — $modeLabel")
                 .setContentText(countText)
                 .setOngoing(true)

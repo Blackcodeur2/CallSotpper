@@ -9,7 +9,8 @@
     <application
         android:label="CallStoper"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round">
 
         <activity
             android:name=".MainActivity"
@@ -64,7 +65,7 @@
         <service
             android:name=".ShieldQuickTileService"
             android:exported="true"
-            android:icon="@android:drawable/ic_lock_silent_mode"
+            android:icon="@drawable/ic_shield_tile"
             android:label="CallStoper"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>

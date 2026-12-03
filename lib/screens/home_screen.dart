@@ -287,16 +287,13 @@ class _DashboardTab extends StatelessWidget {
       children: [
         Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: const Color(0xFF10B981).withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Icon(
-                Icons.sports_esports,
-                color: Color(0xFF34D399),
-                size: 24,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Image.asset(
+                'assets/icon/app_icon.png',
+                width: 44,
+                height: 44,
+                fit: BoxFit.cover,
               ),
             ),
             const SizedBox(width: 12),
