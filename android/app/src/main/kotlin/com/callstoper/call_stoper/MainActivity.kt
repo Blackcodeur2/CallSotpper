@@ -239,6 +239,58 @@ class MainActivity : FlutterActivity() {
                 result.success(opened)
             }
 
+            "saveForwardConfig" -> {
+                val target = call.argument<String>("forwardTargetNumber").orEmpty()
+                prefs.forwardTargetNumber = target
+                ShieldController.notifyStateChanged(this)
+                result.success(buildFullStateMap())
+            }
+
+            "setForwardActiveState" -> {
+                val active = call.argument<Boolean>("active") ?: false
+                prefs.isCallForwardActive = active
+                ShieldForegroundService.updateNotification(this)
+                ShieldController.notifyStateChanged(this)
+                result.success(buildFullStateMap())
+            }
+
+            "requestCallPhonePermission" -> {
+                ActivityCompat.requestPermissions(
+                    this,
+                    arrayOf(Manifest.permission.CALL_PHONE),
+                    REQ_CALL_PHONE
+                )
+                result.success(true)
+            }
+
+            "launchMmiCode" -> {
+                val code = call.argument<String>("code").orEmpty().trim()
+                val directCall = call.argument<Boolean>("directCall") ?: false
+                if (code.isEmpty()) {
+                    result.success(mapOf("launched" to false, "usedDirectCall" to false))
+                } else {
+                    val uri = Uri.fromParts("tel", code, null)
+                    val canDirect = directCall && isCallPhoneGranted()
+                    val action = if (canDirect) Intent.ACTION_CALL else Intent.ACTION_DIAL
+                    val launched = try {
+                        startActivity(Intent(action, uri))
+                        true
+                    } catch (_: Exception) {
+                        if (canDirect) {
+                            try {
+                                startActivity(Intent(Intent.ACTION_DIAL, uri))
+                                true
+                            } catch (_: Exception) {
+                                false
+                            }
+                        } else {
+                            false
+                        }
+                    }
+                    result.success(mapOf("launched" to launched, "usedDirectCall" to canDirect))
+                }
+            }
+
             "pickContact" -> {
                 try {
                     pendingContactResult?.success(null)
@@ -343,6 +395,8 @@ class MainActivity : FlutterActivity() {
             "blockAllNotifications" to prefs.blockAllNotifications,
             "enableDnd" to prefs.enableDnd,
             "sessionBlockedCount" to prefs.sessionBlockedCount,
+            "forwardTargetNumber" to prefs.forwardTargetNumber,
+            "isCallForwardActive" to prefs.isCallForwardActive,
             "whitelist" to prefs.getWhitelist().map { it.toMap() },
             "blacklist" to prefs.getBlacklist().map { it.toMap() },
             "logs" to prefs.getBlockedLogs().map { it.toMap() },
@@ -357,7 +411,8 @@ class MainActivity : FlutterActivity() {
             "notificationListener" to isNotificationListenerEnabled(),
             "dndAccess" to isDndAccessGranted(),
             "batteryOptimization" to isIgnoringBatteryOptimizations(),
-            "postNotifications" to isPostNotificationsGranted()
+            "postNotifications" to isPostNotificationsGranted(),
+            "callPhone" to isCallPhoneGranted()
         )
     }
 
@@ -397,11 +452,19 @@ class MainActivity : FlutterActivity() {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
+    private fun isCallPhoneGranted(): Boolean {
+        return ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.CALL_PHONE
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
     companion object {
         private const val METHOD_CHANNEL = "com.callstoper.call_stoper/shield"
         private const val EVENT_CHANNEL = "com.callstoper.call_stoper/events"
         private const val REQ_CALL_SCREENING_ROLE = 2001
         private const val REQ_PICK_CONTACT = 2002
         private const val REQ_POST_NOTIFICATIONS = 2003
+        private const val REQ_CALL_PHONE = 2004
     }
 }

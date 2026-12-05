@@ -11,6 +11,7 @@ class PermissionsScreen extends StatelessWidget {
     required this.onRequestBatteryExemption,
     required this.onRequestPostNotifications,
     required this.onOpenMobileNetworkSettings,
+    required this.onRequestCallPhone,
     required this.onRefresh,
   });
 
@@ -21,6 +22,7 @@ class PermissionsScreen extends StatelessWidget {
   final Future<void> Function() onRequestBatteryExemption;
   final Future<void> Function() onRequestPostNotifications;
   final Future<void> Function() onOpenMobileNetworkSettings;
+  final Future<void> Function() onRequestCallPhone;
   final Future<void> Function() onRefresh;
 
   @override
@@ -94,6 +96,14 @@ class PermissionsScreen extends StatelessWidget {
             granted: perms.postNotifications,
             onTap: onRequestPostNotifications,
           ),
+        _PermissionCard(
+          icon: Icons.phone_forwarded,
+          title: 'Lancement direct codes 4G (Optionnel)',
+          subtitle:
+              'Permet de lancer **21* et ##21# en 1 clic sans passer par le clavier. Laisse désactivé si tu préfères choisir SIM 1 / SIM 2 à chaque fois.',
+          granted: perms.callPhone,
+          onTap: onRequestCallPhone,
+        ),
         const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(16),

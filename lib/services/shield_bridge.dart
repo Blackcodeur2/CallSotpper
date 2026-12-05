@@ -125,6 +125,36 @@ class ShieldBridge {
     await _method.invokeMethod<void>('openMobileNetworkSettings');
   }
 
+  Future<ShieldState> saveForwardConfig(String targetNumber) async {
+    final map = await _method.invokeMapMethod<Object?, Object?>(
+      'saveForwardConfig',
+      {'forwardTargetNumber': targetNumber},
+    );
+    if (map == null) return const ShieldState();
+    return ShieldState.fromMap(map);
+  }
+
+  Future<ShieldState> setForwardActiveState(bool active) async {
+    final map = await _method.invokeMapMethod<Object?, Object?>(
+      'setForwardActiveState',
+      {'active': active},
+    );
+    if (map == null) return const ShieldState();
+    return ShieldState.fromMap(map);
+  }
+
+  Future<void> requestCallPhonePermission() async {
+    await _method.invokeMethod<void>('requestCallPhonePermission');
+  }
+
+  Future<bool> launchMmiCode(String code, {bool directCall = false}) async {
+    final map = await _method.invokeMapMethod<Object?, Object?>(
+      'launchMmiCode',
+      {'code': code, 'directCall': directCall},
+    );
+    return (map?['launched'] as bool?) ?? false;
+  }
+
   Future<ContactEntry?> pickContact() async {
     final map = await _method.invokeMapMethod<Object?, Object?>('pickContact');
     if (map == null) return null;

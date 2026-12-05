@@ -122,11 +122,16 @@ class ShieldForegroundService : Service() {
                 1 -> "1 appel bloqué sur cette session"
                 else -> "$count appels bloqués sur cette session"
             }
+            val finalText = if (prefs.isCallForwardActive) {
+                "$countText • Renvoi 4G actif (##21# pour couper)"
+            } else {
+                countText
+            }
 
             return NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_shield_tile)
                 .setContentTitle("CallStoper actif — $modeLabel")
-                .setContentText(countText)
+                .setContentText(finalText)
                 .setOngoing(true)
                 .setSilent(true)
                 .setPriority(NotificationCompat.PRIORITY_LOW)

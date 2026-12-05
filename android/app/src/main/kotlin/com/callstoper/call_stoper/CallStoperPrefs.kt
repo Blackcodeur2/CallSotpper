@@ -121,6 +121,14 @@ class CallStoperPrefs(context: Context) {
         get() = prefs.getInt(KEY_SESSION_BLOCKED_COUNT, 0)
         set(value) = prefs.edit().putInt(KEY_SESSION_BLOCKED_COUNT, value).apply()
 
+    var forwardTargetNumber: String
+        get() = prefs.getString(KEY_FORWARD_TARGET_NUMBER, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_FORWARD_TARGET_NUMBER, sanitizeDialNumber(value)).apply()
+
+    var isCallForwardActive: Boolean
+        get() = prefs.getBoolean(KEY_IS_CALL_FORWARD_ACTIVE, false)
+        set(value) = prefs.edit().putBoolean(KEY_IS_CALL_FORWARD_ACTIVE, value).apply()
+
     fun getWhitelist(): List<ContactEntry> = readContactList(KEY_WHITELIST)
 
     fun saveWhitelist(entries: List<ContactEntry>) = writeContactList(KEY_WHITELIST, entries)
@@ -248,10 +256,19 @@ class CallStoperPrefs(context: Context) {
         private const val KEY_ENABLE_DND = "enable_dnd"
         private const val KEY_PREVIOUS_DND_FILTER = "previous_dnd_filter"
         private const val KEY_SESSION_BLOCKED_COUNT = "session_blocked_count"
+        private const val KEY_FORWARD_TARGET_NUMBER = "forward_target_number"
+        private const val KEY_IS_CALL_FORWARD_ACTIVE = "is_call_forward_active"
         private const val KEY_WHITELIST = "whitelist_json"
         private const val KEY_BLACKLIST = "blacklist_json"
         private const val KEY_BLOCKED_LOGS = "blocked_logs_json"
         private const val MAX_LOGS = 150
+
+        fun sanitizeDialNumber(raw: String?): String {
+            if (raw.isNullOrBlank()) return ""
+            return raw.trim().filterIndexed { index, ch ->
+                ch.isDigit() || (ch == '+' && index == 0)
+            }
+        }
 
         fun normalizePhone(raw: String?): String {
             if (raw.isNullOrBlank()) return ""

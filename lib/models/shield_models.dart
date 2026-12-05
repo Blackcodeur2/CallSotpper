@@ -80,6 +80,7 @@ class PermissionsStatus {
     this.dndAccess = false,
     this.batteryOptimization = false,
     this.postNotifications = true,
+    this.callPhone = false,
   });
 
   final bool callScreening;
@@ -87,6 +88,7 @@ class PermissionsStatus {
   final bool dndAccess;
   final bool batteryOptimization;
   final bool postNotifications;
+  final bool callPhone;
 
   factory PermissionsStatus.fromMap(Map<Object?, Object?>? map) {
     if (map == null) return const PermissionsStatus();
@@ -96,6 +98,7 @@ class PermissionsStatus {
       dndAccess: (map['dndAccess'] as bool?) ?? false,
       batteryOptimization: (map['batteryOptimization'] as bool?) ?? false,
       postNotifications: (map['postNotifications'] as bool?) ?? true,
+      callPhone: (map['callPhone'] as bool?) ?? false,
     );
   }
 
@@ -120,6 +123,8 @@ class ShieldState {
     this.blockAllNotifications = true,
     this.enableDnd = true,
     this.sessionBlockedCount = 0,
+    this.forwardTargetNumber = '',
+    this.isCallForwardActive = false,
     this.whitelist = const [],
     this.blacklist = const [],
     this.logs = const [],
@@ -134,6 +139,8 @@ class ShieldState {
   final bool blockAllNotifications;
   final bool enableDnd;
   final int sessionBlockedCount;
+  final String forwardTargetNumber;
+  final bool isCallForwardActive;
   final List<ContactEntry> whitelist;
   final List<ContactEntry> blacklist;
   final List<BlockedEvent> logs;
@@ -153,6 +160,8 @@ class ShieldState {
       blockAllNotifications: (map['blockAllNotifications'] as bool?) ?? true,
       enableDnd: (map['enableDnd'] as bool?) ?? true,
       sessionBlockedCount: (map['sessionBlockedCount'] as num?)?.toInt() ?? 0,
+      forwardTargetNumber: (map['forwardTargetNumber'] as String?) ?? '',
+      isCallForwardActive: (map['isCallForwardActive'] as bool?) ?? false,
       whitelist: rawWhitelist
           .whereType<Map<Object?, Object?>>()
           .map(ContactEntry.fromMap)

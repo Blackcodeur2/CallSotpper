@@ -124,6 +124,108 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (mounted) setState(() => _state = updated);
   }
 
+  Future<String?> _showForwardNumberDialog() async {
+    final ctrl = TextEditingController(text: _state.forwardTargetNumber);
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF141B29),
+        title: const Text('Numéro de renvoi 4G'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Indique le numéro vers lequel dévier les appels classiques pendant ton match (ex: numéro de messagerie vocale ou un second numéro éteint).',
+              style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.35),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'Numéro cible (ex: 123, 950 ou +237...)',
+                prefixIcon: Icon(Icons.phone_forwarded),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final cleaned = ctrl.text.replaceAll(RegExp(r'[^0-9+]'), '').trim();
+              if (cleaned.isEmpty) return;
+              Navigator.pop(ctx, cleaned);
+            },
+            child: const Text('Enregistrer'),
+          ),
+        ],
+      ),
+    );
+    if (saved != null && saved.isNotEmpty) {
+      final updated = await _bridge.saveForwardConfig(saved);
+      if (mounted) setState(() => _state = updated);
+    }
+    return saved;
+  }
+
+  Future<void> _activate4gForward() async {
+    var target = _state.forwardTargetNumber;
+    if (target.isEmpty) {
+      final configured = await _showForwardNumberDialog();
+      if (configured == null || configured.isEmpty) return;
+      target = configured;
+    }
+    final ok = await _bridge.launchMmiCode(
+      '**21*$target#',
+      directCall: _state.permissions.callPhone,
+    );
+    if (!ok) return;
+    final updated = await _bridge.setForwardActiveState(true);
+    if (!mounted) return;
+    setState(() => _state = updated);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          _state.permissions.callPhone
+              ? 'Renvoi 4G lancé (**21*$target#). N\'oublie pas de couper avec ##21# après ton match !'
+              : 'Code **21*$target# prêt dans le clavier : choisis ta SIM et appuie sur Appeler.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deactivate4gForward() async {
+    final ok = await _bridge.launchMmiCode(
+      '##21#',
+      directCall: _state.permissions.callPhone,
+    );
+    if (!ok) return;
+    final updated = await _bridge.setForwardActiveState(false);
+    if (!mounted) return;
+    setState(() => _state = updated);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          _state.permissions.callPhone
+              ? 'Désactivation du renvoi 4G lancée (##21#).'
+              : 'Code ##21# prêt dans le clavier : choisis ta SIM et appuie sur Appeler.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _check4gForwardStatus() async {
+    await _bridge.launchMmiCode(
+      '*#21#',
+      directCall: _state.permissions.callPhone,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = [
@@ -151,6 +253,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         },
         onOpenPermissionsTab: () => setState(() => _tabIndex = 3),
         onOpenListsTab: () => setState(() => _tabIndex = 1),
+        onConfigureForwardNumber: _showForwardNumberDialog,
+        onActivate4gForward: _activate4gForward,
+        onDeactivate4gForward: _deactivate4gForward,
+        onCheck4gForward: _check4gForwardStatus,
       ),
       ListsScreen(
         state: _state,
@@ -187,6 +293,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           await _refreshState();
         },
         onOpenMobileNetworkSettings: _bridge.openMobileNetworkSettings,
+        onRequestCallPhone: () async {
+          await _bridge.requestCallPhonePermission();
+          await _refreshState();
+        },
         onRefresh: _refreshState,
       ),
     ];
@@ -261,6 +371,10 @@ class _DashboardTab extends StatelessWidget {
     required this.onUpdateSettings,
     required this.onOpenPermissionsTab,
     required this.onOpenListsTab,
+    required this.onConfigureForwardNumber,
+    required this.onActivate4gForward,
+    required this.onDeactivate4gForward,
+    required this.onCheck4gForward,
   });
 
   final ShieldState state;
@@ -275,6 +389,10 @@ class _DashboardTab extends StatelessWidget {
   }) onUpdateSettings;
   final VoidCallback onOpenPermissionsTab;
   final VoidCallback onOpenListsTab;
+  final Future<void> Function() onConfigureForwardNumber;
+  final Future<void> Function() onActivate4gForward;
+  final Future<void> Function() onDeactivate4gForward;
+  final Future<void> Function() onCheck4gForward;
 
   @override
   Widget build(BuildContext context) {
@@ -574,7 +692,178 @@ class _DashboardTab extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 22),
+        const Text(
+          'BOUCLIER RÉSEAU 4G (ANTI-COUPURE)',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1.1,
+            color: Colors.white54,
+          ),
+        ),
+        const SizedBox(height: 10),
+        _Network4gShieldCard(
+          state: state,
+          onConfigure: onConfigureForwardNumber,
+          onActivate: onActivate4gForward,
+          onDeactivate: onDeactivate4gForward,
+          onCheckStatus: onCheck4gForward,
+        ),
       ],
+    );
+  }
+}
+
+class _Network4gShieldCard extends StatelessWidget {
+  const _Network4gShieldCard({
+    required this.state,
+    required this.onConfigure,
+    required this.onActivate,
+    required this.onDeactivate,
+    required this.onCheckStatus,
+  });
+
+  final ShieldState state;
+  final Future<void> Function() onConfigure;
+  final Future<void> Function() onActivate;
+  final Future<void> Function() onDeactivate;
+  final Future<void> Function() onCheckStatus;
+
+  @override
+  Widget build(BuildContext context) {
+    final forwardActive = state.isCallForwardActive;
+    final hasTarget = state.forwardTargetNumber.isNotEmpty;
+    final borderColor = forwardActive
+        ? const Color(0xFFF59E0B)
+        : Colors.white.withValues(alpha: 0.08);
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF121A28),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.cell_tower, color: Color(0xFF38BDF8)),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Renvoi opérateur en jeu (4G)',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: forwardActive
+                      ? const Color(0x33F59E0B)
+                      : Colors.white.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  forwardActive ? 'RENVOI ACTIF' : 'INACTIF',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.bold,
+                    color: forwardActive
+                        ? const Color(0xFFFBBF24)
+                        : Colors.white54,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'En données mobiles sans VoLTE (ou Dual-SIM), dévie les appels GSM chez ton opérateur avant qu\'ils ne coupent la 4G. WhatsApp reste bloqué par CallStoper.',
+            style: TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.35),
+          ),
+          const SizedBox(height: 10),
+          InkWell(
+            onTap: onConfigure,
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0D1422),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.white10),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.phone_forwarded,
+                    size: 18,
+                    color: Color(0xFF34D399),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      hasTarget
+                          ? 'Cible : ${state.forwardTargetNumber}'
+                          : 'Configurer le numéro de renvoi (messagerie…)',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: hasTarget ? Colors.white : Colors.white60,
+                        fontWeight:
+                            hasTarget ? FontWeight.w600 : FontWeight.normal,
+                      ),
+                    ),
+                  ),
+                  const Icon(Icons.edit_outlined, size: 17, color: Colors.white54),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: onActivate,
+                  icon: const Icon(Icons.shield_outlined, size: 18),
+                  label: const Text('Activer (**21*)'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: onDeactivate,
+                  icon: const Icon(Icons.power_settings_new, size: 18),
+                  label: const Text('Couper (##21#)'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  state.permissions.callPhone
+                      ? 'Lancement direct 1-clic activé'
+                      : 'Ouvre le clavier pour choisir SIM 1 / SIM 2',
+                  style: const TextStyle(fontSize: 11.5, color: Colors.white54),
+                ),
+              ),
+              TextButton(
+                onPressed: onCheckStatus,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(0, 32),
+                ),
+                child: const Text('Vérifier (*#21#)', style: TextStyle(fontSize: 12)),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
